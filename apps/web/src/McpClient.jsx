@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import "./mcp-client.css";
 
 const DEFAULT_ENDPOINT = "https://user-side-core-system.onrender.com/mcp";
 const REQUIRED_TOOLS = ["list_registry", "read_exact", "read_range", "verify_hash", "propose_update"];
