@@ -1,5 +1,4 @@
-import React,{useEffect,useMemo,useState} from "react";
-import {readWizardDraft,writeWizardDraft} from "./wizard-draft.js";
+import React,{useMemo,useState} from "react";
 import {compatibilityReport,listTargetManifests,searchRecords,configurationExporter} from "../../../packages/core/src/index.js";
 import {exportFormats} from "../../../packages/targets/src/exporters.js";
 import {recommendedDnsServices} from "../../../packages/catalog/src/recommended-dns.js";
@@ -13,15 +12,10 @@ function downloadFile(name,text,mime){const u=URL.createObjectURL(new Blob([text
 async function shareFile(file){if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[file]}))return false;try{await navigator.share({files:[file],title:file.name});return true}catch(e){return e?.name==="AbortError"}}
 function androidBridgeAvailable(){return typeof window.AndroidExport?.sendToApp==="function"&&typeof window.AndroidExport?.saveFile==="function"}
 export function WizardApp(){
- const [initialDraft]=useState(()=>readWizardDraft());
- const [language,setLanguage]=useState(()=>initialDraft.language??"th"),T=tr[language];
- const [name,setName]=useState(()=>initialDraft.name??"Configuration Standard"),[vpn,setVpn]=useState(()=>initialDraft.vpn??false),[dns,setDns]=useState(()=>initialDraft.dns??true),[malware,setMalware]=useState(()=>initialDraft.malware??false),[trackers,setTrackers]=useState(()=>initialDraft.trackers??false),[proxyServer,setProxyServer]=useState(()=>initialDraft.proxyServer??""),[routingAction,setRoutingAction]=useState(()=>initialDraft.routingAction??"DIRECT"),[proxyType,setProxyType]=useState(()=>initialDraft.proxyType??"HTTP"),[query,setQuery]=useState(""),[target,setTarget]=useState(()=>initialDraft.target??"apple-mobileconfig"),[message,setMessage]=useState(""),[skipped,setSkipped]=useState(()=>new Set(Array.isArray(initialDraft.skipped)?initialDraft.skipped:[]));
- const [dnsProfiles,setDnsProfiles]=useState(()=>Array.isArray(initialDraft.dnsProfiles)?initialDraft.dnsProfiles:recommendedDnsServices.filter(x=>["cloudflare-standard","quad9-secure","google-public-dns"].includes(x.id)).map((d,i)=>({id:d.id,name:i===0?"Privacy DNS":i===1?"Security DNS":"Backup DNS",preset:d.id,provider:d.provider,protocol:d.doh?"HTTPS":d.dot?"TLS":"DNS",servers:[...(d.ipv4||[]),...(d.ipv6||[])],endpoint:d.doh||"",role:i===0?"privacy":i===1?"security":"backup",enabled:true,order:i+1})));
- const [applePayloads,setApplePayloads]=useState(()=>initialDraft.applePayloads??{dns:true,webclip:true,wifi:false,vpn:false,globalProxy:false});
- const [blockedDomains,setBlockedDomains]=useState(()=>initialDraft.blockedDomains??"");
- useEffect(()=>{
-  writeWizardDraft({language,name,vpn,dns,malware,trackers,proxyServer,routingAction,proxyType,target,dnsProfiles,applePayloads,blockedDomains,skipped:[...skipped]});
- },[language,name,vpn,dns,malware,trackers,proxyServer,routingAction,proxyType,target,dnsProfiles,applePayloads,blockedDomains,skipped]);
+ const [language,setLanguage]=useState("th"),T=tr[language]; const [name,setName]=useState("Configuration Standard"),[vpn,setVpn]=useState(false),[dns,setDns]=useState(true),[malware,setMalware]=useState(false),[trackers,setTrackers]=useState(false),[proxyServer,setProxyServer]=useState(""),[routingAction,setRoutingAction]=useState("DIRECT"),[proxyType,setProxyType]=useState("HTTP"),[query,setQuery]=useState(""),[target,setTarget]=useState("apple-mobileconfig"),[message,setMessage]=useState(""),[skipped,setSkipped]=useState(()=>new Set());
+ const [dnsProfiles,setDnsProfiles]=useState(()=>recommendedDnsServices.filter(x=>["cloudflare-standard","quad9-secure","google-public-dns"].includes(x.id)).map((d,i)=>({id:d.id,name:i===0?"Privacy DNS":i===1?"Security DNS":"Backup DNS",preset:d.id,provider:d.provider,protocol:d.doh?"HTTPS":d.dot?"TLS":"DNS",servers:[...(d.ipv4||[]),...(d.ipv6||[])],endpoint:d.doh||"",role:i===0?"privacy":i===1?"security":"backup",enabled:true,order:i+1})));
+ const [applePayloads,setApplePayloads]=useState({dns:true,webclip:true,wifi:false,vpn:false,globalProxy:false});
+ const [blockedDomains,setBlockedDomains]=useState("");
  const manifests=useMemo(()=>listTargetManifests(),[]), formats=useMemo(()=>new Map(exportFormats.map(x=>[x.id,x])),[]), registry=useMemo(()=>new Map(manifests.map(x=>[x.id,x])),[manifests]);
  const searchIndex=useMemo(()=>[...manifests.map((m,i)=>({id:m.id,name:formats.get(m.id)?.label||m.id,provider:"Target Registry",role:"target",description:(m.limitations||[]).join(" "),tags:[m.status,m.version],sourceIndex:i})),...recommendedDnsServices.map((d,i)=>({id:d.id,name:d.provider,provider:d.provider,protocol:d.doh?"DoH":d.dot?"DoT":"DNS",role:"dns",endpoint:d.doh||d.dot||"",description:d.description,tags:["dns","resolver"],sourceIndex:manifests.length+i}))],[manifests,formats]);
  const results=useMemo(()=>query.trim()?searchRecords(searchIndex,query).slice(0,8):[],[searchIndex,query]), selected=registry.get(target),format=formats.get(target);
