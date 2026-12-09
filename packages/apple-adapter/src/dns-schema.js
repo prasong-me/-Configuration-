@@ -1,6 +1,6 @@
 // Apple DNS schema only. No WireGuard, ProxyPin, or shared-target schema definitions.
 function generateUuid() {
-  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.generateUuid();
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
   const bytes = new Uint8Array(16);
   if (typeof globalThis.crypto?.getRandomValues === "function") {
     globalThis.crypto.getRandomValues(bytes);
