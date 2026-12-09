@@ -1,4 +1,40 @@
-import {isIP} from "node:net";
+function isIPv4(value){
+  if(typeof value!=="string") return false;
+  const parts=value.split(".");
+  if(parts.length!==4) return false;
+  return parts.every(part=>/^(0|[1-9]\d{0,2})$/.test(part)&&Number(part)<=255);
+}
+function isIPv6(value){
+  if(typeof value!=="string"||!value.includes(":")) return false;
+  let addr=value;
+  const zoneIdx=addr.indexOf("%");
+  if(zoneIdx!==-1) addr=addr.slice(0,zoneIdx);
+  if(!addr||addr.includes(":::")) return false;
+  const halves=addr.split("::");
+  if(halves.length>2) return false;
+  const parseGroup=(part,allowV4)=>{
+    if(!part) return [];
+    const segs=part.split(":");
+    if(allowV4&&segs.length&&segs[segs.length-1].includes(".")){
+      const last=segs.pop();
+      if(!isIPv4(last)) return null;
+      segs.push("0","0");
+    }
+    return segs.every(g=>/^[0-9a-fA-F]{1,4}$/.test(g))?segs:null;
+  };
+  if(halves.length===2){
+    const left=parseGroup(halves[0],false);
+    const right=parseGroup(halves[1],true);
+    return Boolean(left&&right&&left.length+right.length<8);
+  }
+  const full=parseGroup(addr,true);
+  return Boolean(full&&full.length===8);
+}
+function isIP(value){
+  if(isIPv4(value)) return 4;
+  if(isIPv6(value)) return 6;
+  return 0;
+}
 import {createAppleDnsCommandLayers} from "./dns-command-model.js";
 import {compileAppleDnsDeclaration} from "./dns-schema.js";
 import { analyzeAppleChainTopology, classifyAppleDnsChain, createAppleChainIR, isAppleChainAdmissionAllowed, AppleClassification, AppleTopology } from "./apple-chain-ir.js";
@@ -6,7 +42,19 @@ import { generateProviderRuntimeSwift, validateGeneratedProviderRuntimeSwift } f
 
 const xmlEscape=value=>String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 
-const uuid=()=>crypto.randomUUID();
+const uuid=()=>{
+  if(typeof globalThis.crypto?.randomUUID==="function") return globalThis.crypto.randomUUID();
+  const bytes=new Uint8Array(16);
+  if(typeof globalThis.crypto?.getRandomValues==="function"){
+    globalThis.crypto.getRandomValues(bytes);
+  }else{
+    for(let i=0;i<16;i++) bytes[i]=Math.floor(Math.random()*256);
+  }
+  bytes[6]=(bytes[6]&0x0f)|0x40;
+  bytes[8]=(bytes[8]&0x3f)|0x80;
+  const hex=[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+};
 
 const isNonEmptyString=value=>typeof value==="string"&&value.trim().length>0;
 

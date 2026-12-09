@@ -1,4 +1,17 @@
 // Apple DNS schema only. No WireGuard, ProxyPin, or shared-target schema definitions.
+function generateUuid() {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.generateUuid();
+  const bytes = new Uint8Array(16);
+  if (typeof globalThis.crypto?.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
 export const APPLE_DNS_DECLARATION_TYPE = "com.apple.configuration.network.dns-settings";
 const isString = value => typeof value === "string" && value.trim().length > 0;
 
@@ -52,7 +65,7 @@ export function compileAppleDnsSettings(commands = []) {
 export function compileAppleDnsDeclaration(commands, options = {}) {
   const settings = compileAppleDnsSettings(commands);
   const visibleName = isString(options.visibleName) ? options.visibleName.trim() : "DNS Settings";
-  const identifier = isString(options.identifier) ? options.identifier.trim() : crypto.randomUUID();
-  const serverToken = isString(options.serverToken) ? options.serverToken.trim() : crypto.randomUUID();
+  const identifier = isString(options.identifier) ? options.identifier.trim() : generateUuid();
+  const serverToken = isString(options.serverToken) ? options.serverToken.trim() : generateUuid();
   return { Type: APPLE_DNS_DECLARATION_TYPE, Identifier: identifier, ServerToken: serverToken, Payload: { VisibleName: visibleName, DNSSettings: settings } };
 }

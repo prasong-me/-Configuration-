@@ -19,7 +19,19 @@ export function WizardApp(){
  const manifests=useMemo(()=>listTargetManifests(),[]), formats=useMemo(()=>new Map(exportFormats.map(x=>[x.id,x])),[]), registry=useMemo(()=>new Map(manifests.map(x=>[x.id,x])),[manifests]);
  const searchIndex=useMemo(()=>[...manifests.map((m,i)=>({id:m.id,name:formats.get(m.id)?.label||m.id,provider:"Target Registry",role:"target",description:(m.limitations||[]).join(" "),tags:[m.status,m.version],sourceIndex:i})),...recommendedDnsServices.map((d,i)=>({id:d.id,name:d.provider,provider:d.provider,protocol:d.doh?"DoH":d.dot?"DoT":"DNS",role:"dns",endpoint:d.doh||d.dot||"",description:d.description,tags:["dns","resolver"],sourceIndex:manifests.length+i}))],[manifests,formats]);
  const results=useMemo(()=>query.trim()?searchRecords(searchIndex,query).slice(0,8):[],[searchIndex,query]), selected=registry.get(target),format=formats.get(target);
- const policy=useMemo(()=>({version:"0.6",policy:{name,vpn,dns,routing:vpn,blocking:{malware,trackers,separateFromResolver:true},dnsProfiles:dns?dnsProfiles:[],dnsServers:dns&&dnsProfiles[0]?dnsProfiles[0].servers:[],proxyServer:proxyServer.trim(),dnsProtocol:dnsProfiles[0]?.protocol||"HTTPS",dnsServerUrl:dnsProfiles[0]?.endpoint||"",webAppUrl:window.location.href.split("#")[0],dnsDomains:[],rules:[{match:"*.*",action:routingAction}],finalPolicy:"DIRECT",bypassSystem:true,webEntry:{name:"Configuration Platform",url:window.location.href.split("#")[0],enabled:true},applePayloads,blockedDomains:blockedDomains.split(/[\\s,]+/).map(x=>x.trim()).filter(Boolean),routingAction,proxyType}}),[name,vpn,dns,dnsProfiles,proxyServer,routingAction,applePayloads,blockedDomains,proxyType]);
+ const policy=useMemo(()=>{
+  const baseUrl=window.location.href.split("#")[0];
+  const enabledDns=dns?dnsProfiles.filter(p=>p&&p.enabled!==false):[];
+  const primaryDns=enabledDns[0]||null;
+  const parsedBlocked=blockedDomains.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean);
+  const supportsDnsProfiles=selected?.capabilities?.["dns.profiles"]==="SUPPORTED";
+  const supportsWebEntry=selected?.capabilities?.["web.entry"]==="SUPPORTED";
+  const hasRouting=Boolean(vpn||parsedBlocked.length||routingAction!=="DIRECT");
+  const rules=hasRouting?[...parsedBlocked.map(d=>({match:d,action:"REJECT"})),...(vpn||routingAction!=="DIRECT"?[{match:"*.*",action:routingAction}]:[])]:undefined;
+  const finalPolicy=hasRouting?routingAction:undefined;
+  const webEntry=supportsWebEntry&&(target!=="apple-mobileconfig"||applePayloads.webclip)?{name:"Configuration Platform",url:baseUrl,enabled:true}:undefined;
+  return {version:"0.6",policy:{name,vpn,dns,routing:vpn,blocking:{malware,trackers,separateFromResolver:true},dnsProfiles:dns&&supportsDnsProfiles?enabledDns:undefined,dnsServers:primaryDns?primaryDns.servers:[],proxyServer:proxyServer.trim(),dnsProtocol:primaryDns?.protocol||"HTTPS",dnsServerUrl:primaryDns?.endpoint||"",webAppUrl:baseUrl,dnsDomains:[],rules,finalPolicy,webEntry,applePayloads,blockedDomains:parsedBlocked,routingAction,proxyType}};
+ },[name,vpn,dns,dnsProfiles,proxyServer,routingAction,applePayloads,blockedDomains,proxyType,target,selected]);
  const effective=useMemo(()=>applyWizardSkipSemantics(policy,skipped),[policy,skipped]),report=useMemo(()=>compatibilityReport(effective,target),[effective,target]),exportResult=useMemo(()=>report.exportable?configurationExporter.export({status:"SUCCESS",policy:report.policy,resultMetadata:{}},target):null,[report,target]),artifact=exportResult?.artifact||"",warnings=exportResult?.diagnostics?.filter(x=>x.level==="WARNING")||[];
  const blocking=report.diagnostics.filter(x=>x.level==="CRITICAL"||x.level==="HIGH"),unknown=report.diagnostics.filter(x=>x.code==="CAPABILITY_UNKNOWN"),extensionBacked=Boolean(selected?.limitations?.some(x=>/extension|provider app|network extension/i.test(x))),ready=Boolean(artifact)&&report.exportable;
  const stepper=configurationWizard.useStepper({linear:true}); const index=id=>configurationWizardSteps.findIndex(x=>x.id===id);
